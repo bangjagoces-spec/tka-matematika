@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SAS KKA Kelas V — Kuis Interaktif</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    font-family:"Segoe UI",Roboto,system-ui,-apple-system,sans-serif;
+    background:radial-gradient(circle at 18% 0%,#1d4ed8 0%,#0f172a 58%,#020617 100%);
+    color:#fff;overflow:hidden;user-select:none;
+  }
+  :root{
+    --fq:clamp(26px,2.75vw,54px);
+    --fo:clamp(22px,2.0vw,42px);
+  }
+
+  .screen{position:fixed;inset:0;display:none;flex-direction:column;
+          padding:clamp(10px,1.6vh,26px);gap:clamp(8px,1.2vh,18px)}
+  .screen.active{display:flex}
+  .screen.center{align-items:center;justify-content:center}
+
+  /* ---------- TOP BAR ---------- */
+  .topbar{display:flex;align-items:center;gap:clamp(8px,1vw,16px);flex:0 0 auto}
+  .pill{background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.24);
+        border-radius:99px;padding:clamp(6px,1vh,14px) clamp(14px,1.6vw,30px);
+        font-size:clamp(15px,1.3vw,24px);font-weight:800;white-space:nowrap}
+  .pill.score{margin-left:auto;background:rgba(34,211,238,.22);border-color:rgba(34,211,238,.5)}
+  .pill.timer{background:rgba(250,204,21,.18);border-color:rgba(250,204,21,.55);
+              color:#fde68a;font-variant-numeric:tabular-nums;
+              font-size:clamp(18px,1.5vw,30px)}
+  .pill.timer small{display:block;font-size:.55em;font-weight:700;opacity:.7;
+                    letter-spacing:.05em;margin-top:2px}
+  .pill.timer.warn{background:rgba(239,68,68,.28);border-color:#ef4444;color:#fecaca;
+                   animation:pulse .9s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+  .iconBtn{background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.24);
+           border-radius:12px;color:#fff;font-size:clamp(16px,1.4vw,26px);
+           width:clamp(42px,4.6vh,60px);height:clamp(42px,4.6vh,60px);
+           cursor:pointer;display:grid;place-items:center;line-height:1}
+  .iconBtn:active{transform:scale(.95)}
+
+  /* ---------- PROGRESS ---------- */
+  .progressWrap{height:clamp(9px,1.3vh,18px);background:rgba(255,255,255,.18);
+                border-radius:99px;overflow:hidden;flex:0 0 auto}
+  .progressBar{height:100%;width:0;border-radius:99px;
+               background:linear-gradient(90deg,#22d3ee,#4ade80);transition:width .35s ease}
+
+  /* ---------- CARD ---------- */
+  .card{flex:1;min-height:0;background:#fff;color:#0f172a;
+        border-radius:clamp(16px,2vh,32px);display:flex;flex-direction:column;
+        overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .qbox{flex:1;min-height:0;overflow-y:auto;padding:clamp(18px,2.6vh,46px)}
+  .qbox::-webkit-scrollbar{width:10px}
+  .qbox::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:99px}
+
+  .qtext{font-size:var(--fq);font-weight:800;line-height:1.3;white-space:pre-line}
+  .hint{margin-top:clamp(8px,1.2vh,16px);font-size:clamp(15px,1.2vw,24px);
+        font-weight:700;color:#2563eb}
+
+  .opts{margin-top:clamp(14px,2.2vh,32px);display:flex;flex-direction:column;
+        gap:clamp(9px,1.5vh,20px)}
+  .opt{display:flex;align-items:center;gap:clamp(12px,1.5vw,26px);width:100%;
+       text-align:left;font-family:inherit;font-size:var(--fo);font-weight:700;
+       color:#0f172a;background:#f1f5f9;border:3px solid #cbd5e1;
+       border-radius:clamp(12px,1.6vh,22px);
+       padding:clamp(12px,1.7vh,26px) clamp(16px,1.8vw,34px);
+       cursor:pointer;transition:background .15s,border-color .15s,transform .08s;
+       line-height:1.28}
+  .opt:active{transform:scale(.99)}
+  .opt .letter{flex:0 0 auto;width:1.7em;height:1.7em;border-radius:50%;
+               background:#334155;color:#fff;display:grid;place-items:center;
+               font-size:.8em;font-weight:900}
+  .opt.sel{border-color:#2563eb;background:#dbeafe}
+  .opt.sel .letter{background:#2563eb}
+  .opt.correct{border-color:#16a34a;background:#dcfce7}
+  .opt.correct .letter{background:#16a34a}
+  .opt.wrong{border-color:#dc2626;background:#fee2e2}
+  .opt.wrong .letter{background:#dc2626}
+  .opt:disabled{cursor:default}
+
+  .feedback{margin-top:clamp(12px,2vh,26px);font-size:clamp(18px,1.6vw,32px);
+            font-weight:800;padding:clamp(12px,1.7vh,24px) clamp(16px,1.8vw,32px);
+            border-radius:16px;display:none;line-height:1.32}
+  .feedback.show{display:block}
+  .feedback.ok{background:#dcfce7;color:#166534;border:3px solid #16a34a}
+  .feedback.no{background:#fee2e2;color:#991b1b;border:3px solid #dc2626}
+  .feedback.timeout{background:#fef3c7;color:#92400e;border:3px solid #f59e0b}
+
+  .footer{flex:0 0 auto;padding:clamp(10px,1.6vh,22px) clamp(16px,2.4vh,42px);
+          border-top:2px solid #e2e8f0;background:#f8fafc;
+          display:flex;justify-content:flex-end;gap:12px}
+
+  .bigBtn{font-family:inherit;font-size:clamp(18px,1.65vw,30px);font-weight:900;
+          letter-spacing:.02em;color:#fff;border:none;border-radius:14px;
+          padding:clamp(12px,1.8vh,24px) clamp(26px,3vw,60px);cursor:pointer;
+          background:linear-gradient(180deg,#2563eb,#1d4ed8);
+          box-shadow:0 6px 0 #1e3a8a;transition:transform .08s,box-shadow .08s,background .2s}
+  .bigBtn:active{transform:translateY(3px);box-shadow:0 3px 0 #1e3a8a}
+  .bigBtn:disabled{background:#94a3b8;box-shadow:0 6px 0 #64748b;cursor:not-allowed;opacity:.75}
+  .bigBtn.green{background:linear-gradient(180deg,#22c55e,#16a34a);box-shadow:0 6px 0 #15803d}
+  .bigBtn.green:active{box-shadow:0 3px 0 #15803d}
+
+  /* ---------- START ---------- */
+  .startCard{max-width:min(1100px,92vw);max-height:94vh;overflow-y:auto;
+             background:#fff;color:#0f172a;
+             border-radius:clamp(20px,3vh,36px);padding:clamp(24px,4.5vh,70px);
+             text-align:center;box-shadow:0 30px 90px rgba(0,0,0,.55)}
+  .startCard::-webkit-scrollbar{width:10px}
+  .startCard::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:99px}
+  .startCard .badge{display:inline-block;background:#dbeafe;color:#1d4ed8;
+             font-weight:900;letter-spacing:.14em;font-size:clamp(13px,1.1vw,20px);
+             padding:.5em 1.2em;border-radius:99px;margin-bottom:clamp(12px,2vh,28px)}
+  .startCard h1{font-size:clamp(26px,3.6vw,58px);line-height:1.15;margin-bottom:.35em}
+  .startCard .sub{font-size:clamp(17px,1.6vw,30px);font-weight:800;color:#1d4ed8;margin-bottom:.5em}
+  .startCard .desc{font-size:clamp(14px,1.15vw,22px);color:#475569;font-weight:600;
+                   margin-bottom:clamp(16px,2.5vh,32px);line-height:1.5}
+
+  .durTitle{font-size:clamp(16px,1.35vw,28px);font-weight:900;color:#334155;
+            margin-bottom:clamp(4px,0.6vh,8px)}
+  .durNote{font-size:clamp(13px,1.05vw,20px);font-weight:600;color:#64748b;
+           margin-bottom:clamp(10px,1.6vh,18px)}
+  .durOpts{display:flex;flex-wrap:wrap;gap:clamp(8px,1.1vh,16px);
+           justify-content:center;margin-bottom:clamp(20px,3.5vh,44px)}
+  .durBtn{font-family:inherit;font-size:clamp(16px,1.35vw,28px);font-weight:800;
+          background:#f1f5f9;color:#0f172a;border:3px solid #cbd5e1;
+          border-radius:12px;padding:.5em 1.05em;cursor:pointer;transition:.15s}
+  .durBtn:active{transform:scale(.97)}
+  .durBtn.sel{background:#dbeafe;border-color:#2563eb;color:#1d4ed8;
+              box-shadow:0 0 0 4px rgba(37,99,235,.15)}
+
+  /* ---------- RESULT ---------- */
+  .resultCard{max-width:min(1050px,92vw);max-height:94vh;overflow-y:auto;
+              background:#fff;color:#0f172a;border-radius:clamp(20px,3vh,36px);
+              padding:clamp(22px,4vh,60px);text-align:center;
+              box-shadow:0 30px 90px rgba(0,0,0,.55)}
+  .resultCard::-webkit-scrollbar{width:10px}
+  .resultCard::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:99px}
+  .resultTop{font-size:clamp(16px,1.4vw,26px);font-weight:900;letter-spacing:.2em;color:#64748b}
+  .scoreBig{font-size:clamp(60px,9vw,150px);font-weight:900;line-height:1;color:#1d4ed8;margin:.15em 0}
+  .scoreBig .of{font-size:.38em;color:#94a3b8}
+  .pct{font-size:clamp(22px,2.4vw,44px);font-weight:900;color:#16a34a;margin-bottom:.3em}
+  .msg{font-size:clamp(17px,1.6vw,30px);font-weight:800;color:#0f172a;
+       margin-bottom:clamp(14px,2.5vh,32px);line-height:1.35}
+  .wrongWrap{background:#fef2f2;border:3px solid #fecaca;border-radius:16px;
+             padding:clamp(12px,2vh,26px);margin-bottom:clamp(16px,3vh,36px);text-align:left}
+  .wrongWrap.ok{background:#f0fdf4;border-color:#bbf7d0}
+  .wrongTitle{font-size:clamp(15px,1.25vw,24px);font-weight:900;color:#991b1b;margin-bottom:.6em}
+  .wrongWrap.ok .wrongTitle{color:#166534}
+  .wrongList{font-size:clamp(15px,1.3vw,26px);font-weight:800;color:#b91c1c;
+             display:flex;flex-wrap:wrap;gap:.5em;line-height:1.4}
+  .wrongWrap.ok .wrongList{color:#15803d}
+  .wrongList span{background:#fff;border:2px solid #fca5a5;border-radius:10px;
+                  padding:.15em .65em}
+  .wrongWrap.ok .wrongList span{border-color:#86efac}
+</style>
+</head>
+<body>
+
+<!-- ================= START ================= -->
+<div id="screenStart" class="screen center active">
+  <div class="startCard">
+    <div class="badge">ASESMEN SUMATIF AKHIR SEMESTER</div>
+    <h1>Koding &amp; Kecerdasan Artifisial</h1>
+    <div class="sub">Fase C — Kelas V</div>
+    <div class="desc">
+      30 Soal &nbsp;•&nbsp; Pilihan Ganda (20) &nbsp;•&nbsp; Pilihan Ganda Kompleks (5) &nbsp;•&nbsp; Benar / Salah (5)
+    </div>
+
+    <div class="durTitle">⏱ Pilih Durasi per Soal</div>
+    <div class="durNote">Waktu direset setiap soal. Jika waktu habis, kuis otomatis pindah ke soal berikutnya.</div>
+    <div class="durOpts" id="durOpts">
+      <button class="durBtn" data-sec="15">15 detik</button>
+      <button class="durBtn" data-sec="30">30 detik</button>
+      <button class="durBtn" data-sec="45">45 detik</button>
+      <button class="durBtn sel" data-sec="60">60 detik</button>
+      <button class="durBtn" data-sec="90">90 detik</button>
+      <button class="durBtn" data-sec="120">120 detik</button>
+      <button class="durBtn" data-sec="0">Tanpa Batas</button>
+    </div>
+
+    <button class="bigBtn green" id="startBtn">MULAI</button>
+  </div>
+</div>
+
+<!-- ================= QUIZ ================= -->
+<div id="screenQuiz" class="screen">
+  <div class="topbar">
+    <div class="pill" id="qnum">Soal 1 / 30</div>
+    <div class="pill timer" id="timerPill">⏱ 1:00<small>waktu soal ini</small></div>
+    <div class="pill score" id="scorePill">Skor: 0</div>
+    <button class="iconBtn" id="fsBtn" title="Layar penuh">⛶</button>
+  </div>
+  <div class="progressWrap"><div class="progressBar" id="progressBar"></div></div>
+
+  <div class="card">
+    <div class="qbox">
+      <div class="qtext" id="qtext"></div>
+      <div class="hint" id="hint"></div>
+      <div class="opts" id="opts"></div>
+      <div class="feedback" id="feedback"></div>
+    </div>
+    <div class="footer">
+      <button class="bigBtn" id="mainBtn" disabled>PERIKSA JAWABAN</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= RESULT ================= -->
+<div id="screenResult" class="screen center">
+  <div class="resultCard">
+    <div class="resultTop">HASIL AKHIR</div>
+    <div class="scoreBig"><span id="finalScore">0</span><span class="of">/30</span></div>
+    <div class="pct" id="finalPct">0%</div>
+    <div class="msg" id="finalMsg"></div>
+    <div class="wrongWrap" id="wrongWrap">
+      <div class="wrongTitle" id="wrongTitle">Perlu dipelajari lagi (nomor soal):</div>
+      <div class="wrongList" id="wrongList"></div>
+    </div>
+    <button class="bigBtn green" id="againBtn">ULANGI KUIS</button>
+  </div>
+</div>
+
+<script>
+/* ==================== DATA SOAL ==================== */
+const Q = [
+/* ---------- PILIHAN GANDA (1-20) ---------- */
+{t:'mc',q:'Kumpulan langkah-langkah yang disusun secara teratur dari awal sampai akhir untuk menyelesaikan suatu tugas disebut ....',
+ o:['variabel','layar monitor','algoritma','tombol daya'],a:[2]},
+
+{t:'mc',q:'Sebelum berangkat ke sekolah, Bima bangun tidur, merapikan tempat tidur, mandi pagi, memakai seragam, lalu sarapan. Urutan kegiatan Bima setiap pagi tersebut merupakan contoh penerapan ....',
+ o:['algoritma dalam kehidupan sehari-hari','kerusakan sistem komputer','penghapusan data penting','permainan tanpa aturan'],a:[0]},
+
+{t:'mc',q:'Manakah urutan langkah mencuci tangan menggunakan sabun yang paling logis dan benar?',
+ o:['Bilas dengan air bersih → gosok dengan sabun → basahi tangan',
+    'Basahi tangan dengan air → gosok dengan sabun → bilas dengan air bersih → keringkan dengan handuk',
+    'Keringkan dengan handuk → bilas dengan air → gosok dengan sabun → basahi tangan',
+    'Gosok dengan sabun → keringkan dengan handuk → basahi tangan → bilas dengan air'],a:[1]},
+
+{t:'mc',q:'Ayah mengajak seluruh anggota keluarga bekerja bakti membersihkan halaman rumah. Ayah membagi pekerjaan menjadi menyapu teras, menyiram tanaman, dan membuang sampah ke tempatnya. Cara memecah pekerjaan besar menjadi bagian-bagian kecil agar mudah dikerjakan disebut ....',
+ o:['perulangan (looping)','kesalahan (bug)','pemicu (event)','dekomposisi'],a:[3]},
+
+{t:'mc',q:'Perhatikan aturan bermain berikut:\n"JIKA lampu lalu lintas berwarna hijau, MAKA kendaraan boleh melaju."\nAturan yang menggunakan kata JIKA dan MAKA untuk menentukan tindakan disebut ....',
+ o:['percabangan / kondisi (If–Then)','perulangan (Looping)','penyimpanan (Save)','pengetikan (Typing)'],a:[0]},
+
+{t:'mc',q:'Saat berolahraga pagi, siswa kelas 5 melakukan gerakan melompat di tempat sebanyak 10 kali berturut-turut. Gerakan yang dilakukan secara berulang kali tersebut dalam koding disebut ....',
+ o:['berhenti (stop)','perulangan (looping)','kesalahan (bug)','masukan (input)'],a:[1]},
+
+{t:'mc',q:'Riko ingin mencetak tugas gambarnya menggunakan printer, tetapi kertas tidak mau keluar. Setelah diperiksa, ternyata kertas di baki printer sudah habis lalu Riko mengisinya kembali. Kegiatan menemukan dan memperbaiki penyebab masalah tersebut disebut ....',
+ o:['debugging','menyalin data','mengacak urutan','menggambar'],a:[0]},
+
+{t:'mc',q:'Perhatikan langkah-langkah acak membuat jus alpukat berikut:\n1) Haluskan alpukat dan air menggunakan blender.\n2) Siapkan buah alpukat matang, lalu kerok daging buahnya ke dalam blender.\n3) Tuang jus alpukat ke dalam gelas saji.\n4) Tambahkan air matang dan sedikit susu kental manis ke dalam blender.\nUrutan algoritma membuat jus alpukat yang tepat adalah ....',
+ o:['2 – 1 – 4 – 3','4 – 2 – 1 – 3','2 – 4 – 1 – 3','1 – 2 – 3 – 4'],a:[2]},
+
+{t:'mc',q:'Setiap hari Jumat pagi, seluruh siswa membawa buku cerita untuk kegiatan literasi bersama di halaman sekolah sebelum masuk kelas. Kebiasaan yang berulang secara teratur setiap minggu ini disebut ....',
+ o:['kesalahan langkah','pola (pattern)','layar sentuh','kabel data'],a:[1]},
+
+{t:'mc',q:'Ketika tombol klakson sepeda ditekan oleh adik, bel sepeda langsung berbunyi nyaring "Kring-kring!". Tindakan menekan tombol klakson berperan sebagai ....',
+ o:['layar tampilan','buku panduan','kesalahan program','pemicu perintah (event)'],a:[3]},
+
+{t:'mc',q:'Dita ingin mencari buku pelajaran Matematika di dalam rak buku yang penuh dengan majalah, komik, dan buku gambar. Dita hanya memperhatikan sampul bertuliskan "Matematika" dan mengabaikan buku lainnya. Cara menyaring dan fokus pada informasi yang penting saja disebut ....',
+ o:['abstraksi','perulangan','percabangan','penjumlahan'],a:[0]},
+
+{t:'mc',q:'Saat kamu mengetik huruf "A" pada papan ketik (keyboard), huruf "A" langsung muncul di layar komputer. Munculnya huruf "A" di layar komputer disebut sebagai ....',
+ o:['input (masukan)','output (keluaran)','bug (kesalahan)','baterai'],a:[1]},
+
+{t:'mc',q:'Perhatikan instruksi senam berikut: "Putar kedua lengan ke depan sebanyak 4 kali!"\nJika kamu melaksanakan instruksi tersebut dengan benar, berapa kali kamu memutar lengan?',
+ o:['1 kali','2 kali','4 kali','8 kali'],a:[2]},
+
+{t:'mc',q:'Seseorang yang bertugas merancang dan menuliskan baris-baris kode perintah untuk membuat aplikasi atau permainan komputer disebut ....',
+ o:['programmer','mekanik','masinis','fotografer'],a:[0]},
+
+{t:'mc',q:'Saat bel istirahat berbunyi, siswa yang merasa haus pergi ke kantin untuk membeli air minum. Kalimat logika Jika–Maka yang paling tepat menggambarkan kejadian tersebut adalah ....',
+ o:['Jika tidak haus, maka pergi membeli air minum di kantin',
+    'Jika bel masuk berbunyi, maka bel istirahat berbunyi',
+    'Jika merasa haus saat istirahat, maka membeli air minum di kantin',
+    'Tidak ada hubungan antara rasa haus dan kantin'],a:[2]},
+
+{t:'mc',q:'Kotak pensil milik Lina setiap hari bisa diisi atau diambil pensilnya sehingga jumlah pensil di dalamnya dapat berubah-ubah. Dalam pemrograman, tempat untuk menyimpan nilai atau data yang isinya bisa berubah disebut ....',
+ o:['mouse','speaker','kabel','variabel'],a:[3]},
+
+{t:'mc',q:'Perhatikan petunjuk arah menuju ruang perpustakaan berikut:\nJalan lurus 5 langkah → Belok kiri → Buka pintu perpustakaan.\nJika Andi justru belok ke arah kanan sehingga masuk ke ruang UKS, maka dalam koding telah terjadi ....',
+ o:['keberhasilan program','pengulangan otomatis','penyimpanan file','bug (kesalahan langkah)'],a:[3]},
+
+{t:'mc',q:'Aktivitas di bawah ini yang merupakan contoh penerapan konsep perulangan (looping) adalah ....',
+ o:['menyalakan televisi satu kali di ruang tamu',
+    'mengayuh pedal sepeda terus-menerus sampai tiba di sekolah',
+    'menutup pintu gerbang rumah saat malam hari',
+    'meletakkan sepatu di rak setelah pulang sekolah'],a:[1]},
+
+{t:'mc',q:'Sebelum membuat prakarya tempat pensil dari botol bekas, Siti menyiapkan gunting, lem, kertas warna, dan botol plastik terlebih dahulu di atas meja agar tidak bolak-balik mencari alat. Kebiasaan bekerja secara teratur dan terencana ini merupakan manfaat dari berpikir ....',
+ o:['tergesa-gesa','sembarangan','ragu-ragu','komputasional'],a:[3]},
+
+{t:'mc',q:'Dalam membuat mi instan rebus, air direbus hingga mendidih terlebih dahulu sebelum mi dimasukkan ke dalam panci. Jika urutan langkah ini dibalik (mi dimasukkan ke panci kosong tanpa air lalu dipanaskan), dampak yang terjadi adalah ....',
+ o:['mi menjadi lebih cepat matang dan lezat',
+    'langkah menjadi keliru dan mi akan gagal matang / hangus',
+    'air di dalam panci menjadi semakin banyak',
+    'panci berubah menjadi lebih dingin'],a:[1]},
+
+/* ---------- PILIHAN GANDA KOMPLEKS (21-25) ---------- */
+{t:'ma',q:'Manakah kegiatan di bawah ini yang memiliki urutan langkah logis (algoritma) yang benar? (Pilih 2 jawaban benar)',
+ o:['Membuka bungkus permen terlebih dahulu, baru memakan permennya.',
+    'Memakai sepatu terlebih dahulu, baru memakai kaus kaki.',
+    'Menyalakan kompor terlebih dahulu, baru meletakkan wajan berisi minyak untuk menggoreng telur.',
+    'Menyiram lantai dengan air sabun terlebih dahulu, baru menyapu sampah kertas kering.'],a:[0,2]},
+
+{t:'ma',q:'Manakah pernyataan berikut yang menggunakan logika kondisi JIKA – MAKA (If–Then)? (Pilih 2 jawaban benar)',
+ o:['Jika baterai ponsel habis, maka daya ponsel harus diisi ulang (charge).',
+    'Kakak gemar membaca buku cerita dan menggambar pemandangan.',
+    'Jika langit mendung gelap, maka ibu segera mengangkat jemuran pakaian.',
+    'Tas sekolah milik Budi berwarna biru tua.'],a:[0,2]},
+
+{t:'ma',q:'Manakah aktivitas berikut yang menerapkan konsep perulangan (looping)? (Pilih 2 jawaban benar)',
+ o:['Mengaduk adonan kue di mangkuk secara memutar berkali-kali hingga tercampur rata.',
+    'Menekan tombol daya komputer satu kali untuk menghidupkannya.',
+    'Mengetuk pintu rumah tetangga sebanyak 3 kali sebelum mengucapkan salam.',
+    'Meletakkan tas di atas meja belajar saat tiba di rumah.'],a:[0,2]},
+
+{t:'ma',q:'Ibu guru menugaskan kelompokmu untuk menyiapkan acara pameran karya seni di kelas. Agar ringan, pekerjaan besar tersebut dipecah menjadi tugas-tugas kecil (dekomposisi). Tugas kecil mana saja yang termasuk bagian dari persiapan pameran kelas? (Pilih 3 jawaban benar)',
+ o:['Menata meja pameran dan memasang taplak meja.',
+    'Menempelkan label nama pembuat pada setiap karya gambar.',
+    'Mencuci motor di halaman rumah tetangga.',
+    'Menyusun karya kerajinan siswa dengan rapi di atas meja.'],a:[0,1,3]},
+
+{t:'ma',q:'Manakah pasangan Input (masukan) dan Output (keluaran) yang tepat pada perangkat di sekitar kita? (Pilih 2 jawaban benar)',
+ o:['Menekan tombol angka pada kalkulator (Input) → angka muncul di layar kalkulator (Output).',
+    'Berbicara di depan mikrofon (Input) → suara terdengar keras melalui pengeras suara / speaker (Output).',
+    'Angin sejuk berembus (Input) → menekan tombol kipas angin (Output).',
+    'Roti menjadi hangat (Input) → memasukkan roti ke dalam pemanggang (Output).'],a:[0,1]},
+
+/* ---------- BENAR / SALAH (26-30) ---------- */
+{t:'bs',q:'Langkah-langkah resep masakan dan petunjuk arah jalan merupakan contoh algoritma dalam kehidupan sehari-hari.',
+ o:['BENAR','SALAH'],a:[0]},
+
+{t:'bs',q:'Memasukkan buku pelajaran satu per satu ke dalam tas hingga semua buku jadwal besok masuk adalah contoh perulangan (looping).',
+ o:['BENAR','SALAH'],a:[0]},
+
+{t:'bs',q:'Menggabungkan banyak pekerjaan rumit menjadi satu pekerjaan acak tanpa pembagian tugas disebut dekomposisi.',
+ o:['BENAR','SALAH'],a:[1]},
+
+{t:'bs',q:'Saat menemukan kesalahan langkah (bug) dalam menyusun balok mainan, kita harus mencari bagian yang keliru lalu memperbaikinya.',
+ o:['BENAR','SALAH'],a:[0]},
+
+{t:'bs',q:'Kalimat "Jika mengantuk, maka pergi tidur" merupakan contoh penerapan logika kondisi (If–Then) dalam kehidupan sehari-hari.',
+ o:['BENAR','SALAH'],a:[0]}
+];
+
+/* ==================== STATE ==================== */
+let idx = 0, sel = [], checked = false, score = 0;
+const results = new Array(Q.length).fill(null);
+const LETTERS = ['A','B','C','D'];
+const $ = id => document.getElementById(id);
+
+/* ---------- STATE TIMER PER SOAL ---------- */
+let perQDur = 60;              // detik per soal; 0 = tanpa batas
+let qTimeLeft = 0;
+let qTimerId = null;
+let advancing = false;         // cegah auto-advance ganda
+let autoAdvanceScheduledFor = -1;
+
+/* ==================== NAVIGASI LAYAR ==================== */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  $(id).classList.add('active');
+}
+
+/* ==================== PENGATURAN DURASI ==================== */
+$('durOpts').addEventListener('click', e => {
+  const b = e.target.closest('.durBtn');
+  if (!b) return;
+  [...$('durOpts').children].forEach(x => x.classList.remove('sel'));
+  b.classList.add('sel');
+  perQDur = parseInt(b.dataset.sec, 10);
+});
+
+/* ==================== TIMER PER SOAL ==================== */
+function fmt(s){
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m + ':' + String(r).padStart(2, '0');
+}
+function updateQTimerDisplay(){
+  const el = $('timerPill');
+  if (perQDur === 0){
+    el.innerHTML = '⏱ Tanpa Batas<small>waktu soal ini</small>';
+    el.classList.remove('warn');
+    return;
+  }
+  el.innerHTML = '⏱ ' + fmt(qTimeLeft) + '<small>waktu soal ini</small>';
+  el.classList.toggle('warn', qTimeLeft <= 5);
+}
+function stopQTimer(){
+  if (qTimerId){ clearInterval(qTimerId); qTimerId = null; }
+}
+function startQTimer(){
+  stopQTimer();
+  if (perQDur === 0){ updateQTimerDisplay(); return; }
+  qTimeLeft = perQDur;
+  updateQTimerDisplay();
+  qTimerId = setInterval(() => {
+    qTimeLeft--;
+    updateQTimerDisplay();
+    if (qTimeLeft <= 0){
+      stopQTimer();
+      handleQTimeout();
+    }
+  }, 1000);
+}
+
+/* ---------- SAAT WAKTU SOAL HABIS ---------- */
+function handleQTimeout(){
+  if (advancing) return;
+  advancing = true;
+  autoAdvanceScheduledFor = idx;
+
+  // Jika belum diperiksa, otomatis evaluasi
+  if (!checked){
+    const q = Q[idx];
+    const benar = sel.length > 0 &&
+                  sel.length === q.a.length &&
+                  q.a.every(x => sel.includes(x));
+    if (benar) score++;
+    results[idx] = benar;
+
+    [...$('opts').children].forEach((b,i) => {
+      b.disabled = true;
+      b.classList.remove('sel');
+      if (q.a.includes(i)) b.classList.add('correct');
+      else if (sel.includes(i)) b.classList.add('wrong');
+    });
+
+    const fb = $('feedback');
+    if (benar){
+      fb.className = 'feedback ok show';
+      fb.textContent = '⏰ Waktu habis, tetapi jawabanmu benar! Hebat.';
+    } else {
+      const jawab = q.a.map(i => q.t === 'bs' ? q.o[i] : LETTERS[i] + '. ' + q.o[i]).join('   •   ');
+      fb.className = 'feedback timeout show';
+      fb.textContent = '⏰ Waktu habis! Jawaban benar: ' + jawab;
+    }
+
+    $('scorePill').textContent = `Skor: ${score}`;
+    $('progressBar').style.width = ((idx + 1) / Q.length * 100) + '%';
+    checked = true;
+
+    // Nonaktifkan tombol utama selama jeda
+    $('mainBtn').disabled = true;
+  }
+
+  // Setelah 2 detik, pindah otomatis ke soal berikutnya
+  setTimeout(() => {
+    advancing = false;
+    if (idx === autoAdvanceScheduledFor) goNext();
+  }, 2000);
+}
+
+/* ==================== RENDER SOAL ==================== */
+function render(){
+  const q = Q[idx];
+  sel = []; checked = false;
+
+  $('qnum').textContent = `Soal ${idx+1} / ${Q.length}`;
+  $('scorePill').textContent = `Skor: ${score}`;
+  $('progressBar').style.width = (idx / Q.length * 100) + '%';
+
+  $('qtext').textContent = q.q;
+  $('hint').textContent = q.t === 'ma'
+      ? 'Pilih lebih dari satu jawaban, lalu tekan PERIKSA JAWABAN'
+      : (q.t === 'bs' ? 'Pilih BENAR atau SALAH' : 'Pilih satu jawaban yang paling tepat');
+
+  const fb = $('feedback');
+  fb.className = 'feedback';
+  fb.textContent = '';
+
+  const optsEl = $('opts');
+  optsEl.innerHTML = '';
+  q.o.forEach((text, i) => {
+    const b = document.createElement('button');
+    b.className = 'opt';
+    b.dataset.i = i;
+    if (q.t !== 'bs') {
+      const sp = document.createElement('span');
+      sp.className = 'letter';
+      sp.textContent = LETTERS[i];
+      b.appendChild(sp);
+    }
+    const tx = document.createElement('span');
+    tx.className = 'txt';
+    tx.textContent = text;
+    b.appendChild(tx);
+    b.addEventListener('click', () => pick(i));
+    optsEl.appendChild(b);
+  });
+
+  const btn = $('mainBtn');
+  btn.textContent = 'PERIKSA JAWABAN';
+  btn.disabled = true;
+  btn.classList.remove('green');
+
+  $('qtext').parentElement.scrollTop = 0;
+
+  // Mulai hitungan waktu untuk soal ini
+  startQTimer();
+}
+
+/* ==================== PILIH JAWABAN ==================== */
+function pick(i){
+  if (checked) return;
+  const q = Q[idx];
+  if (q.t === 'ma'){
+    const k = sel.indexOf(i);
+    if (k >= 0) sel.splice(k,1); else sel.push(i);
+  } else {
+    sel = [i];
+  }
+  [...$('opts').children].forEach((b,n) => b.classList.toggle('sel', sel.includes(n)));
+  $('mainBtn').disabled = sel.length === 0;
+}
+
+/* ==================== PERIKSA JAWABAN ==================== */
+function checkAnswer(){
+  if (checked) return;
+  checked = true;
+  stopQTimer();                      // hentikan timer setelah diperiksa
+
+  const q = Q[idx];
+  const benar = sel.length === q.a.length && q.a.every(x => sel.includes(x));
+  if (benar) score++;
+  results[idx] = benar;
+
+  [...$('opts').children].forEach((b,i) => {
+    b.disabled = true;
+    b.classList.remove('sel');
+    if (q.a.includes(i)) b.classList.add('correct');
+    else if (sel.includes(i)) b.classList.add('wrong');
+  });
+
+  const fb = $('feedback');
+  if (benar){
+    fb.className = 'feedback ok show';
+    fb.textContent = '✅ Benar! Hebat sekali.';
+  } else {
+    const jawab = q.a.map(i => q.t === 'bs' ? q.o[i] : LETTERS[i] + '. ' + q.o[i]).join('   •   ');
+    fb.className = 'feedback no show';
+    fb.textContent = '❌ Belum tepat. Jawaban benar: ' + jawab;
+  }
+
+  $('scorePill').textContent = `Skor: ${score}`;
+  $('progressBar').style.width = ((idx + 1) / Q.length * 100) + '%';
+
+  const btn = $('mainBtn');
+  btn.textContent = (idx === Q.length - 1) ? 'LIHAT HASIL' : 'LANJUT';
+  btn.disabled = false;
+  btn.classList.add('green');
+}
+
+/* ==================== PINDAH SOAL / SELESAI ==================== */
+function goNext(){
+  stopQTimer();
+  advancing = false;
+  if (idx === Q.length - 1) finishQuiz();
+  else { idx++; render(); }
+}
+
+function finishQuiz(){
+  stopQTimer();
+  showResult();
+}
+
+/* ==================== HASIL AKHIR ==================== */
+function showResult(){
+  const pct = Math.round(score / Q.length * 100);
+  $('finalScore').textContent = score;
+  $('finalPct').textContent = pct + '%';
+
+  let msg;
+  if (pct === 100)      msg = '🏆 Sempurna! Kamu luar biasa!';
+  else if (pct >= 85)   msg = '🌟 Sangat baik! Pertahankan ya.';
+  else if (pct >= 70)   msg = '👍 Baik! Sedikit lagi menjadi sempurna.';
+  else if (pct >= 55)   msg = '💪 Cukup. Ayo belajar lagi!';
+  else                  msg = '📚 Jangan menyerah, ulangi dan pelajari lagi!';
+  $('finalMsg').textContent = msg;
+
+  const salah = [];
+  results.forEach((r,i) => { if (r !== true) salah.push(i + 1); });
+
+  const wrap = $('wrongWrap');
+  const list = $('wrongList');
+  list.innerHTML = '';
+  if (salah.length === 0){
+    wrap.classList.add('ok');
+    $('wrongTitle').textContent = '🎉 Semua soal dijawab dengan benar!';
+  } else {
+    wrap.classList.remove('ok');
+    $('wrongTitle').textContent = 'Soal yang belum tepat / kehabisan waktu (nomor):';
+    salah.forEach(n => {
+      const s = document.createElement('span');
+      s.textContent = n;
+      list.appendChild(s);
+    });
+  }
+  showScreen('screenResult');
+}
+
+/* ==================== TOMBOL UTAMA ==================== */
+$('mainBtn').addEventListener('click', () => {
+  if (!checked){
+    checkAnswer();
+  } else {
+    goNext();
+  }
+});
+
+/* ==================== MULAI & ULANGI ==================== */
+function startQuiz(){
+  idx = 0; sel = []; checked = false; score = 0;
+  advancing = false;
+  results.fill(null);
+  render();
+  showScreen('screenQuiz');
+}
+$('startBtn').addEventListener('click', startQuiz);
+$('againBtn').addEventListener('click', () => {
+  stopQTimer();
+  showScreen('screenStart');
+});
+
+/* ==================== LAYAR PENUH ==================== */
+$('fsBtn').addEventListener('click', () => {
+  if (!document.fullscreenElement){
+    (document.documentElement.requestFullscreen ||
+     document.documentElement.webkitRequestFullscreen).call(document.documentElement);
+  } else {
+    (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  }
+});
+
+/* ==================== KEYBOARD (OPSIONAL) ==================== */
+document.addEventListener('keydown', e => {
+  if (!$('screenQuiz').classList.contains('active')) return;
+  const k = e.key.toUpperCase();
+
+  if (k === 'ENTER' || k === ' '){
+    e.preventDefault();
+    if (!$('mainBtn').disabled) $('mainBtn').click();
+    return;
+  }
+  if (checked) return;
+
+  const q = Q[idx];
+  if (q.t === 'bs'){
+    if (k === 'B' || k === '1') pick(0);
+    if (k === 'S' || k === '2') pick(1);
+  } else {
+    const map = {A:0,B:1,C:2,D:3,'1':0,'2':1,'3':2,'4':3};
+    if (k in map && map[k] < q.o.length) pick(map[k]);
+  }
+});
+</script>
+</body>
+</html>
